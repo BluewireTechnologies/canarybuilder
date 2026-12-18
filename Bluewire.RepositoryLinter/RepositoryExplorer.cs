@@ -59,28 +59,34 @@ namespace Bluewire.RepositoryLinter
 
             foreach (var branch in filteredBranches)
             {
-                var files = await session.ListPaths(workingCopyOrRepo, branch,
-                    new ListPathsOptions
-                    {
-                        Mode = ListPathsOptions.ListPathsMode.RecursiveFilesOnly,
-                        PathFilter = x => IsProjectFile(x) || IsReadMeFile(x) || IsConfigurationFile(x) || IsDeploymentScript(x),
-                    });
-
-                var projectFiles = files.Where(x => IsProjectFile(x.Path));
-                var readmeFiles = files.Where(x => IsReadMeFile(x.Path));
-                var configurationFiles = files.Where(x => IsConfigurationFile(x.Path));
-                var deploymentScripts = files.Where(x => IsDeploymentScript(x.Path));
-
-                var projectDetails = await Task.WhenAll(projectFiles
-                    .Select(x => ReadProjectFile(
-                        session,
-                        x,
-                        readmeFiles.Where(y => IsInProject(x, y)),
-                        configurationFiles.Where(y => IsInProject(x, y)),
-                        deploymentScripts.Where(y => IsInProject(x, y))))
-                    .ToArray());
-                yield return (branch, projectDetails.ToImmutableArray());
+                var projectDetails = await GetProjectFiles(session, branch);
+                yield return (branch, projectDetails);
             }
+        }
+
+        public async Task<ImmutableArray<ProjectFile>> GetProjectFiles(GitSession session, Ref branch)
+        {
+            var files = await session.ListPaths(workingCopyOrRepo, branch,
+                new ListPathsOptions
+                {
+                    Mode = ListPathsOptions.ListPathsMode.RecursiveFilesOnly,
+                    PathFilter = x => IsProjectFile(x) || IsReadMeFile(x) || IsConfigurationFile(x) || IsDeploymentScript(x),
+                });
+
+            var projectFiles = files.Where(x => IsProjectFile(x.Path));
+            var readmeFiles = files.Where(x => IsReadMeFile(x.Path));
+            var configurationFiles = files.Where(x => IsConfigurationFile(x.Path));
+            var deploymentScripts = files.Where(x => IsDeploymentScript(x.Path));
+
+            var projectDetails = await Task.WhenAll(projectFiles
+                .Select(x => ReadProjectFile(
+                    session,
+                    x,
+                    readmeFiles.Where(y => IsInProject(x, y)),
+                    configurationFiles.Where(y => IsInProject(x, y)),
+                    deploymentScripts.Where(y => IsInProject(x, y))))
+                .ToArray());
+            return projectDetails.ToImmutableArray();
 
             bool IsProjectFile(string path) => StringComparer.OrdinalIgnoreCase.Equals(Path.GetExtension(path), ".csproj");
             bool IsReadMeFile(string path) => StringComparer.OrdinalIgnoreCase.Equals(Path.GetFileName(path), "README.md");
@@ -201,6 +207,7 @@ namespace Bluewire.RepositoryLinter
     public class ProjectFile
     {
         public string Path { get; init; } = null!;
+        public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
         public ImmutableArray<string> TargetFrameworks { get; init; } = ImmutableArray<string>.Empty;
         public ImmutableArray<PackageReference> Packages { get; init; } = ImmutableArray<PackageReference>.Empty;
         public ImmutableArray<ProjectProperty> Properties { get; init; } = ImmutableArray<ProjectProperty>.Empty;
