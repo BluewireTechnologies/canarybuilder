@@ -11,6 +11,8 @@ using Bluewire.Stash.Remote;
 using Bluewire.Stash.Service.Controllers;
 using Azure.Identity;
 using Azure.Storage;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Identity.Web;
 
 namespace Bluewire.Stash.Service
 {
@@ -31,8 +33,8 @@ namespace Bluewire.Stash.Service
 
             var azureService = CreateAzureStashService();
 
-            services.AddAuthentication(AzureADDefaults.BearerAuthenticationScheme)
-                .AddAzureADBearer(options => Configuration.Bind("AzureAd", options));
+            services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+                .AddMicrosoftIdentityWebApi(jwt => { }, options => Configuration.Bind("AzureAd", options));
 
             services.AddControllers();
             services.AddSingleton(storageService);
