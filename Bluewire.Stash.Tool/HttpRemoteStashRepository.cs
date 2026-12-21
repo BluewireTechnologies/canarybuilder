@@ -98,7 +98,7 @@ namespace Bluewire.Stash.Tool
             {
                 response.EnsureSuccessStatusCode();
                 var result = await response.Content.ReadAsStringAsync();
-                foreach (var entry in JsonSerializer.Deserialize<string[]>(result))
+                foreach (var entry in JsonSerializer.Deserialize<string[]>(result)!)
                 {
                     if (VersionMarkerStringConverter.ForIdentifierRoundtrip().TryParse(entry, out var marker))
                     {
@@ -117,7 +117,7 @@ namespace Bluewire.Stash.Tool
             {
                 response.EnsureSuccessStatusCode();
                 var result = await response.Content.ReadAsStringAsync();
-                foreach (var relativePath in JsonSerializer.Deserialize<string[]>(result))
+                foreach (var relativePath in JsonSerializer.Deserialize<string[]>(result)!)
                 {
                     yield return relativePath;
                 }

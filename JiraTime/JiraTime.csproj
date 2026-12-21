@@ -13,7 +13,7 @@
   <ItemGroup>
     <PackageReference Include="Atlassian.SDK" Version="14.2.0" />
     <PackageReference Include="McMaster.Extensions.CommandLineUtils" Version="5.1.0" />
-    <PackageReference Include="System.Linq.AsyncEnumerable" Version="11.0.0" />
+    <PackageReference Include="System.Linq.AsyncEnumerable" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
