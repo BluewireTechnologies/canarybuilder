@@ -19,8 +19,29 @@
     <!-- Do not fail on SemVer 2 compatibility warnings when building packages. -->
     <NoWarn>$(NoWarn),NU5105</NoWarn>
 
+    <LangVersion Condition="'$(LangVersion)' == ''">10.0</LangVersion>
     <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == '' and '$(GeneratePackageOnBuild)' == 'True'">True</GenerateDocumentationFile>
+    <PackageReadmeFile Condition="'$(PackageReadmeFile)' == '' and '$(GeneratePackageOnBuild)' == 'True'">README.md</PackageReadmeFile>
+    
+    <!--
+        SourceLink inspects the repository working copy for version information. Even if SourceLink is
+        disabled, this information is still fetched and injected into the AssemblyInformationalVersion.
+        This breaks our own versioning system.
+      -->
+    <EnableSourceControlManagerQueries>False</EnableSourceControlManagerQueries>
+
   </PropertyGroup>
+  
+  <ItemGroup Condition="'$(PackageReadmeFile)' != ''">
+    <None Remove="$(PackageReadmeFile)" />
+    <None Include="$(PackageReadmeFile)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <PackagePath>\</PackagePath>
+      <Pack>True</Pack>
+      <!-- Prevent dependencies' README files from conflicting. -->
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
 
   <!-- Enable stylecop analyzers for all non-release builds or a release build that's running a build in visual studio (i.e. Intellisense). -->
   <ItemGroup Condition=" '$(Configuration)' != 'Release' Or '$(BuildingInsideVisualStudio)' != 'True' Or '$(BuildingProject)' != 'True' ">
