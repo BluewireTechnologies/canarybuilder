@@ -25,10 +25,20 @@ namespace Bluewire.RepositoryLinter
                 CheckSemVerProjectsHaveLocalVersionPrefix = true,
                 CheckOctopusVariablesMatchDocumentation = true,
                 CheckLog4NetLoggersUseAppenderRef = true,
+                CheckTestProjectDependencies = true,
             };
         public static BranchRules None => default;
 
-        public bool HasAnyRules => ReportLoadFailures || CheckTargetFrameworks || CheckPreReleasePackages || CheckMinimumPackageVersions || CheckMaximumPackageVersions || CheckSemVerProjectsHaveLocalVersionPrefix || CheckOctopusVariablesMatchDocumentation || CheckLog4NetLoggersUseAppenderRef;
+        public bool HasAnyRules =>
+            ReportLoadFailures ||
+            CheckTargetFrameworks ||
+            CheckPreReleasePackages ||
+            CheckMinimumPackageVersions ||
+            CheckMaximumPackageVersions ||
+            CheckSemVerProjectsHaveLocalVersionPrefix ||
+            CheckOctopusVariablesMatchDocumentation ||
+            CheckLog4NetLoggersUseAppenderRef ||
+            CheckTestProjectDependencies;
 
         public bool ReportLoadFailures { get; init; }
         public bool CheckTargetFrameworks { get; init; }
@@ -38,6 +48,7 @@ namespace Bluewire.RepositoryLinter
         public bool CheckSemVerProjectsHaveLocalVersionPrefix { get; init; }
         public bool CheckOctopusVariablesMatchDocumentation { get; init; }
         public bool CheckLog4NetLoggersUseAppenderRef { get; init; }
+        public bool CheckTestProjectDependencies { get; init; }
     }
 
     public class RepositoryExplorer
