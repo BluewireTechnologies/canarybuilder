@@ -27,7 +27,7 @@ public class Log4NetLoggersUseAppenderRefRule
 
     public IEnumerable<Failure> GetFailures(Ref branch, ImmutableArray<ProjectFile> projects)
     {
-        if (!subject.GetBranchRules(branch).CheckOctopusVariablesMatchDocumentation) yield break;
+        if (!subject.GetBranchRules(branch).CheckLog4NetLoggersUseAppenderRef) yield break;
 
         var validator = new Validator(subject, workingCopyOrRepo, session, branch);
 

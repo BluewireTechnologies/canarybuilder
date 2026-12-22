@@ -198,7 +198,7 @@ namespace Bluewire.RepositoryLinter
             var explorer = new RepositoryExplorer(workingCopy, subject);
 
             var failureCount = 0;
-            await foreach (var branchCase in explorer.GetProjectFiles(session, x => x.CheckOctopusVariablesMatchDocumentation))
+            await foreach (var branchCase in explorer.GetProjectFiles(session, x => x.CheckLog4NetLoggersUseAppenderRef))
             {
                 var failures = new Log4NetLoggersUseAppenderRefRule(subject, workingCopy, session).GetFailures(branchCase.Branch, branchCase.Projects).ToArray();
                 ReportForSingleRule(branchCase.Branch, failures);
