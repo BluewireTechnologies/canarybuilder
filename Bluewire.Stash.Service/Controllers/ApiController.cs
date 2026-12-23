@@ -154,7 +154,7 @@ namespace Bluewire.Stash.Service.Controllers
                 .ToArray();
 
             return $@"
-User: {User.Identity.Name}
+User: {User.Identity?.Name ?? "(none)"}
 Roles: {string.Join(", ", roles)}
 ".TrimStart();
         }

@@ -65,7 +65,7 @@ public partial class OctopusVariablesMatchDocumentationRule
                 var currentPath = Path.Combine(stubPath, current.Path);
                 foreach (var dependency in current.Dependencies)
                 {
-                    var dependencyPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(currentPath), dependency));
+                    var dependencyPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(currentPath)!, dependency));
                     foreach (var match in projectsByPath[dependencyPath])
                     {
                         queue.Enqueue(match);

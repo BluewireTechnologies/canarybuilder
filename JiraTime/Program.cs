@@ -1,4 +1,5 @@
-﻿using Atlassian.Jira;
+﻿using System.Runtime.CompilerServices;
+using Atlassian.Jira;
 using McMaster.Extensions.CommandLineUtils;
 
 namespace JiraTime
@@ -90,7 +91,7 @@ namespace JiraTime
             public string Comment { get; set; }
         }
 
-        private static async IAsyncEnumerable<WorkEntry> GetWorklogsBetween(Jira jiraClient, string user, DateTime start, DateTime end, CancellationToken token)
+        private static async IAsyncEnumerable<WorkEntry> GetWorklogsBetween(Jira jiraClient, string user, DateTime start, DateTime end, [EnumeratorCancellation] CancellationToken token)
         {
             var issues = await jiraClient.Issues.GetIssuesFromJqlAsync($"worklogAuthor = currentUser() AND worklogDate >= \"{start:yyyy/MM/dd}\" AND worklogDate < \"{end:yyyy/MM/dd}\"", 500, token: token);
 

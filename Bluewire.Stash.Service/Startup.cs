@@ -11,6 +11,8 @@ using Bluewire.Stash.Remote;
 using Bluewire.Stash.Service.Controllers;
 using Azure.Identity;
 using Azure.Storage;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Identity.Web;
 
 namespace Bluewire.Stash.Service
 {
@@ -27,12 +29,12 @@ namespace Bluewire.Stash.Service
         public void ConfigureServices(IServiceCollection services)
         {
             var storageRoot = Configuration.GetValue<string>("Service:StashRoot");
-            var storageService = new RemoteStashRepositoryService(storageRoot);
+            var storageService = new RemoteStashRepositoryService(storageRoot ?? throw new Exception("Service:StashRoot is null."));
 
             var azureService = CreateAzureStashService();
 
-            services.AddAuthentication(AzureADDefaults.BearerAuthenticationScheme)
-                .AddAzureADBearer(options => Configuration.Bind("AzureAd", options));
+            services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+                .AddMicrosoftIdentityWebApi(jwt => { }, options => Configuration.Bind("AzureAd", options));
 
             services.AddControllers();
             services.AddSingleton(storageService);
@@ -42,8 +44,8 @@ namespace Bluewire.Stash.Service
         private AzureBlobsStashService CreateAzureStashService()
         {
             return new AzureBlobsStashService(
-                Configuration.GetConnectionString("AzureBlobs"),
-                Configuration.GetValue<string>("Service:AzureBlobsContainer"));
+                Configuration.GetConnectionString("AzureBlobs") ?? throw new Exception("AzureBlobs is null."),
+                Configuration.GetValue<string>("Service:AzureBlobsContainer") ?? throw new Exception("Service:AzureBlobsContainer is null."));
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
