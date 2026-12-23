@@ -3,14 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
-using Bluewire.Common.Console.Logging;
 using Bluewire.Common.GitWrapper;
 using Bluewire.Conventions;
-using log4net.Core;
 using Bluewire.Tools.Builds.FindBuild;
 using Bluewire.Tools.Builds.Shared;
 using Bluewire.Tools.GitRepository;
+using McMaster.Extensions.CommandLineUtils;
 
 namespace Bluewire.Tools.Runner.FindBuild
 {
@@ -23,29 +21,48 @@ namespace Bluewire.Tools.Runner.FindBuild
             writer.WriteLine($"  {Name}: Determine build versions containing a given commit or pull request.");
         }
 
-        public int RunMain(string[] args, string parentArgs)
+        public async Task<int> RunMain(string[] args, string parentArgs)
         {
-            var tool = new Impl();
-            var consoleSession = new ConsoleSession()
-            {
-                Options = {
-                    {"p=|pull-request=", "Resolve a pull request's merge commit to a build version.", o => tool.Request(RequestType.PullRequest, o) },
-                    {"c=|commit=|sha1=", "Resolve a commit hash to a build version.", o => tool.Request(RequestType.Commit, o) },
-                    {"t=|ticket=", "Resolve a ticket identifier to a build version.", o => tool.Request(RequestType.TicketIdentifier, o) },
-                    {"repo=|repository=", "Specify the repository to use. Default: current directory.", o => tool.WorkingCopyOrRepo = o}
-                },
-                ListParameterUsage = "<identifier>"
-            };
-            consoleSession.ArgumentList.AddRemainder("", tool.ArgumentList.Add);
-            consoleSession.Application += parentArgs;
-            var logger = consoleSession.Options.AddCollector(new SimpleConsoleLoggingPolicy { Verbosity = { Default = Level.Info } });
+            var app = new CommandLineApplication();
+            app.HelpOption(true);
+            app.Name += parentArgs;
 
-            return consoleSession.Run(args, async () => {
-                using (LoggingPolicy.Register(consoleSession, logger))
+            var pullRequestOption = app.Option<string>("-p|--pull-request <identifier>", "Resolve a pull request's merge commit to a build version.", CommandOptionType.SingleValue);
+            var commitOption = app.Option<string>("-c|--commit|--sha1 <identifier>", "Resolve a commit hash to a build version.", CommandOptionType.SingleValue);
+            var ticketOption = app.Option<string>("-t|--ticket <identifier>", "Resolve a ticket identifier to a build version.", CommandOptionType.SingleValue);
+            var repositoryOption = app.Option<string>("--repository <path>", "Specify the repository to use. Default: current directory.", CommandOptionType.SingleValue);
+            var repoOption = app.Option<string>("--repo <path>", "Alias for --repository.", CommandOptionType.SingleValue, x => x.DefaultValue = Environment.CurrentDirectory);
+            var verboseOption = app.Option<bool>("-v|--verbose", "Log debug output to the console.", CommandOptionType.NoValue);
+
+            app.UnrecognizedArgumentHandling = UnrecognizedArgumentHandling.CollectAndContinue;
+
+            app.OnExecuteAsync(async token =>
+            {
+                var tool = new Impl
+                {
+                    WorkingCopyOrRepo = repositoryOption.ParsedValue ?? repoOption.ParsedValue,
+                    Verbose = verboseOption.ParsedValue,
+                    Out = app.Out,
+                    Error = app.Error,
+                };
+                if (pullRequestOption.HasValue()) tool.Request(RequestType.PullRequest, pullRequestOption.ParsedValue);
+                if (commitOption.HasValue()) tool.Request(RequestType.Commit, commitOption.ParsedValue);
+                if (ticketOption.HasValue()) tool.Request(RequestType.TicketIdentifier, ticketOption.ParsedValue);
+                tool.ArgumentList.AddRange(app.RemainingArguments);
+
+                try
                 {
                     return await tool.Run();
                 }
+                catch (ErrorWithReturnCodeException ex)
+                {
+                    app.Error.WriteLine(ex.Message);
+                    if (ex.ShowUsage) app.ShowHelp();
+                    return ex.ExitCode;
+                }
             });
+
+            return await app.ExecuteAsync(args);
         }
 
         class Impl
@@ -61,7 +78,12 @@ namespace Bluewire.Tools.Runner.FindBuild
             }
 
             public string WorkingCopyOrRepo { get; set; } = Environment.CurrentDirectory;
-            public IList<string> ArgumentList { get; } = new List<string>();
+            public List<string> ArgumentList { get; } = new List<string>();
+
+            public bool Verbose { get; set; }
+
+            public TextWriter Out { get; set; }
+            public TextWriter Error { get; set; }
 
             public async Task<int> Run()
             {
@@ -72,13 +94,13 @@ namespace Bluewire.Tools.Runner.FindBuild
                     var job = CreateJob();
 
                     var git = await new GitFinder().FromEnvironment();
-                    var gitSession = new GitSession(git, new ConsoleInvocationLogger());
+                    var gitSession = new GitSession(git, Verbose ? new ConsoleInvocationLogger(Error) : null);
 
                     var gitRepository = GetGitRepository(WorkingCopyOrRepo);
 
                     var buildNumbers = await job.ResolveBuildVersions(gitSession, gitRepository);
 
-                    foreach (var buildNumber in buildNumbers) Console.Out.WriteLine(buildNumber);
+                    foreach (var buildNumber in buildNumbers) Out.WriteLine(buildNumber);
 
                     return 0;
                 }
@@ -113,12 +135,12 @@ namespace Bluewire.Tools.Runner.FindBuild
                 if (!ArgumentList.Any()) return;
                 if (RequestType != RequestType.None)
                 {
-                    Log.Console.Warn($"Excess arguments detected: {String.Join(" ", ArgumentList)}");
+                    Error.WriteLine($"Excess arguments detected: {String.Join(" ", ArgumentList)}");
                     return;
                 }
                 if (ArgumentList.Count > 1)
                 {
-                    Log.Console.Warn($"Excess arguments detected: {String.Join(" ", ArgumentList.Skip(1))}");
+                    Error.WriteLine($"Excess arguments detected: {String.Join(" ", ArgumentList.Skip(1))}");
                     // Continue parsing the first argument.
                 }
 
@@ -143,21 +165,21 @@ namespace Bluewire.Tools.Runner.FindBuild
                 switch (RequestType)
                 {
                     case RequestType.Commit:
-                        Log.Console.Debug($"Resolving build versions from commit {Identifier}");
+                        if (Verbose) Error.WriteLine($"Resolving build versions from commit {Identifier}");
                         return new ResolveBuildVersionsFromCommit(Identifier);
 
                     case RequestType.TicketIdentifier:
                         var trimmedTicketNumber = Identifier.Trim();
                         if (!Patterns.TicketIdentifierOnly.IsMatch(trimmedTicketNumber)) throw new ErrorWithReturnCodeException(3, $"Ticket identifier {trimmedTicketNumber} did not match the expected format.");
 
-                        Log.Console.Debug($"Resolving build versions from ticket identifier {trimmedTicketNumber}");
+                        if (Verbose) Error.WriteLine($"Resolving build versions from ticket identifier {trimmedTicketNumber}");
                         return new ResolveBuildVersionsFromTicketIdentifier(trimmedTicketNumber);
 
                     case RequestType.PullRequest:
                         int prNumber;
                         if (!int.TryParse(Identifier.Trim().TrimStart('#'), out prNumber)) throw new ErrorWithReturnCodeException(3, $"Could not parse PR number {Identifier}.");
 
-                        Log.Console.Debug($"Resolving build versions from GitHub PR #{prNumber}");
+                        if (Verbose) Error.WriteLine($"Resolving build versions from GitHub PR #{prNumber}");
                         return new ResolveBuildVersionsFromGitHubPullRequest(prNumber);
                 }
                 throw new InvalidArgumentsException("One of --commit, --pull-request or --ticket must be specified.");

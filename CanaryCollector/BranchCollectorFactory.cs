@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
 using Bluewire.Common.GitWrapper;
 using CanaryCollector.Collectors;
 
@@ -29,7 +28,7 @@ namespace CanaryCollector
             }
             catch (Exception ex)
             {
-                throw new InvalidArgumentsException(ex);
+                throw new InvalidArgumentsException(ex.ToString());
             }
         }
 

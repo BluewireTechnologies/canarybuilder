@@ -1,5 +1,4 @@
-﻿using Bluewire.Common.Console;
-using CanaryCollector.Collectors;
+﻿using CanaryCollector.Collectors;
 
 namespace CanaryCollector.Remote
 {

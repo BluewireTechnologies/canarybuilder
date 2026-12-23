@@ -1,47 +1,60 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
-using Bluewire.Common.Console.Logging;
 using Bluewire.Common.GitWrapper;
 using Bluewire.Common.GitWrapper.Model;
 using CliWrap;
-using log4net.Core;
+using McMaster.Extensions.CommandLineUtils;
 
 namespace RefCleaner
 {
     class Program
     {
-        static int Main(string[] args)
+        static async Task<int> Main(string[] args)
         {
-            var program = new Program();
-            var session = new ConsoleSession
-            {
-                Options = {
-                    { "repo=|repository=", "Use the specified repository as the source of tag and branch information.", o => program.RepositoryPath = o },
-                    { "remote=", "Target the specified remote for cleanup", o => program.RemoteName = o },
-                    // Not implemented:
-                    { "aggressive", "Include all branches which are not identified as 'must keep', rather than just those marked 'discardable'.", o => program.Aggressive = true }
-                }
-            };
-            var logger = session.Options.AddCollector(new SimpleConsoleLoggingPolicy { Verbosity = { Default = Level.Info } });
+            var app = new CommandLineApplication();
+            app.HelpOption(true);
 
-            return session.Run(args, async () => {
-                using (LoggingPolicy.Register(session, logger))
+            var repositoryOption = app.Option<string>("--repository <path>", "Use the specified repository as the source of tag and branch information.", CommandOptionType.SingleValue);
+            var repoOption = app.Option<string>("--repo <path>", "Alias for --repository.", CommandOptionType.SingleValue);
+            var remoteOption = app.Option<string>("--remote <name>", "Target the specified remote for cleanup", CommandOptionType.SingleValue);
+            var aggressiveOption = app.Option<bool>("--aggressive", "Include all branches which are not identified as 'must keep', rather than just those marked 'discardable'.", CommandOptionType.NoValue);
+            var verboseOption = app.Option<bool>("-v|--verbose", "Log debug output to the console.", CommandOptionType.NoValue);
+
+            app.OnExecuteAsync(async token =>
+            {
+                var program = new Program
                 {
-                    return await program.Run();
+                    RepositoryPath = repositoryOption.ParsedValue ?? repoOption.ParsedValue,
+                    RemoteName = remoteOption.ParsedValue,
+                    Aggressive = aggressiveOption.ParsedValue,
+                    Verbose = verboseOption.ParsedValue,
+                };
+
+                try
+                {
+                    return await program.Run(app.Out, app.Error);
+                }
+                catch (InvalidArgumentsException ex)
+                {
+                    app.Error.WriteLine(ex.Message);
+                    return 1;
                 }
             });
+
+            return await app.ExecuteAsync(args);
         }
 
         public string RepositoryPath { get; set; }
         public string RemoteName { get; set; }
         public bool Aggressive { get; set; }
+        public bool Verbose { get; set; }
 
-        private async Task<int> Run()
+        private async Task<int> Run(TextWriter stdout, TextWriter stderr)
         {
-            var factory = new RefCollectorFactory(RepositoryPath, RemoteName, Log.Console.IsDebugEnabled ? new ConsoleInvocationLogger() : null) { Aggressive = Aggressive };
+            if (string.IsNullOrWhiteSpace(RepositoryPath)) throw new InvalidArgumentsException($"The --repository parameter must be specified.");
+            var factory = new RefCollectorFactory(RepositoryPath, RemoteName, Verbose ? new ConsoleInvocationLogger(stderr) : null) { Aggressive = Aggressive };
 
             var collectors = new List<IRefCollector>
             {
@@ -57,7 +70,7 @@ namespace RefCleaner
 
             foreach (var @ref in refs.Distinct())
             {
-                Console.Out.WriteLine(@ref);
+                stdout.WriteLine(@ref);
             }
 
             return 0;
@@ -65,9 +78,16 @@ namespace RefCleaner
 
         class ConsoleInvocationLogger : IConsoleInvocationLogger, IConsoleInvocationLogScope
         {
+            private readonly TextWriter stderr;
+
+            public ConsoleInvocationLogger(TextWriter stderr)
+            {
+                this.stderr = stderr;
+            }
+
             private void WriteLine(string line)
             {
-                Log.Console.Debug(line);
+                stderr.WriteLine(line);
             }
 
             public IConsoleInvocationLogScope Create() => this;

@@ -50,7 +50,8 @@ namespace Bluewire.Tools.Runner.IntegrationTests
 
             using (var writer = new StringWriter())
             {
-                var exitCode = await sut.Run(writer);
+                sut.Out = writer;
+                var exitCode = await sut.Run();
                 Assert.That(exitCode, Is.Zero);
 
                 var lines = Regex.Split(writer.ToString(), @"\s+").Where(l => !String.IsNullOrWhiteSpace(l)).ToArray();
@@ -77,7 +78,8 @@ namespace Bluewire.Tools.Runner.IntegrationTests
 
             using (var writer = new StringWriter())
             {
-                var exitCode = await sut.Run(writer);
+                sut.Out = writer;
+                var exitCode = await sut.Run();
                 Assert.That(exitCode, Is.Zero);
 
                 var lines = Regex.Split(writer.ToString(), @"\s+").Where(l => !String.IsNullOrWhiteSpace(l)).ToArray();
@@ -105,7 +107,8 @@ namespace Bluewire.Tools.Runner.IntegrationTests
 
             using (var writer = new StringWriter())
             {
-                var exitCode = await sut.Run(writer);
+                sut.Out = writer;
+                var exitCode = await sut.Run();
                 Assert.That(exitCode, Is.Zero);
 
                 var lines = Regex.Split(writer.ToString(), @"\s+").Where(l => !String.IsNullOrWhiteSpace(l)).ToArray();
