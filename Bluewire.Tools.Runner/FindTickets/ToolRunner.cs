@@ -3,15 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
-using Bluewire.Common.Console.Logging;
 using Bluewire.Common.GitWrapper;
-using log4net.Core;
-using Bluewire.Common.GitWrapper.Model;
-using Bluewire.Conventions;
-using Bluewire.Tools.Builds.FindBuild;
 using Bluewire.Tools.Builds.Shared;
 using Bluewire.Tools.GitRepository;
+using McMaster.Extensions.CommandLineUtils;
 
 namespace Bluewire.Tools.Runner.FindTickets
 {
@@ -24,28 +19,46 @@ namespace Bluewire.Tools.Runner.FindTickets
             writer.WriteLine($"  {Name}: Find the tickets mentioned between two semantic versions (release, build number and optional semantic tag). Supply only one semantic version to produce a list of tickets to the head of the branch that build is found on.");
         }
 
-        public int RunMain(string[] args, string parentArgs)
+        public async Task<int> RunMain(string[] args, string parentArgs)
         {
-            var tool = new Impl();
-            var consoleSession = new ConsoleSession()
-            {
-                Options = {
-                    { "s=|start-semver=", "Starting (lower) semantic version (<major>.<minor>.<build>[-semtag]). Omit the semtag if you want all semantic version tags to be searched for a match in this order: release, rc, beta.", o => tool.StartSemanticVersion = o },
-                    { "e=|end-semver=", "Ending (higher) semantic version (<major>.<minor>.<build>[-semtag]). Omit the semtag if you want all semantic version tags to be searched for a match in this order: release, rc, beta.", o => tool.EndSemanticVersion = o },
-                    { "repo=|repository=", "Specify the repository to use. Default: current directory.", o => tool.WorkingCopyOrRepo = o }
-                },
-                ListParameterUsage = "<from version> [to version]"
-            };
-            consoleSession.ArgumentList.AddRemainder("", tool.ArgumentList.Add);
-            consoleSession.Application += parentArgs;
-            var logger = consoleSession.Options.AddCollector(new SimpleConsoleLoggingPolicy { Verbosity = { Default = Level.Info } });
+            var app = new CommandLineApplication();
+            app.HelpOption(true);
+            app.Name += parentArgs;
 
-            return consoleSession.Run(args, async () => {
-                using (LoggingPolicy.Register(consoleSession, logger))
+            var startSemverOption = app.Option<string>("-s|--start-semver <version>", "Starting (lower) semantic version (<major>.<minor>.<build>[-semtag]). Omit the semtag if you want all semantic version tags to be searched for a match in this order: release, rc, beta.", CommandOptionType.SingleValue);
+            var endSemverOption = app.Option<string>("-e|--end-semver <version>", "Ending (higher) semantic version (<major>.<minor>.<build>[-semtag]). Omit the semtag if you want all semantic version tags to be searched for a match in this order: release, rc, beta.", CommandOptionType.SingleValue);
+            var repositoryOption = app.Option<string>("--repository <path>", "Specify the repository to use. Default: current directory.", CommandOptionType.SingleValue);
+            var repoOption = app.Option<string>("--repo <path>", "Alias for --repository.", CommandOptionType.SingleValue, x => x.DefaultValue = Environment.CurrentDirectory);
+            var verboseOption = app.Option<bool>("-v|--verbose", "Log debug output to the console.", CommandOptionType.NoValue);
+
+            app.UnrecognizedArgumentHandling = UnrecognizedArgumentHandling.CollectAndContinue;
+
+            app.OnExecuteAsync(async token =>
+            {
+                var tool = new Impl
                 {
-                    return await tool.Run(Console.Out);
+                    StartSemanticVersion = startSemverOption.ParsedValue,
+                    EndSemanticVersion = endSemverOption.ParsedValue,
+                    WorkingCopyOrRepo = repositoryOption.ParsedValue ?? repoOption.ParsedValue,
+                    Verbose = verboseOption.ParsedValue,
+                    Out = app.Out,
+                    Error = app.Error,
+                };
+                tool.ArgumentList.AddRange(app.RemainingArguments);
+
+                try
+                {
+                    return await tool.Run();
+                }
+                catch (ErrorWithReturnCodeException ex)
+                {
+                    app.Error.WriteLine(ex.Message);
+                    if (ex.ShowUsage) app.ShowHelp();
+                    return ex.ExitCode;
                 }
             });
+
+            return await app.ExecuteAsync(args);
         }
 
         internal class Impl
@@ -54,26 +67,31 @@ namespace Bluewire.Tools.Runner.FindTickets
             public string EndSemanticVersion { get; set; }
 
             public string WorkingCopyOrRepo { get; set; } = Environment.CurrentDirectory;
-            public IList<string> ArgumentList { get; } = new List<string>();
+            public List<string> ArgumentList { get; } = new List<string>();
 
-            public async Task<int> Run(TextWriter writer)
+            public bool Verbose { get; set; }
+
+            public TextWriter Out { get; set; }
+            public TextWriter Error { get; set; }
+
+            public async Task<int> Run()
             {
                 TryInferArgumentsFromList();
 
                 var git = await new GitFinder().FromEnvironment();
-                var gitSession = new GitSession(git, new ConsoleInvocationLogger());
+                var gitSession = new GitSession(git, Verbose ? new ConsoleInvocationLogger(Error) : null);
                 var gitRepository = GetGitRepository(WorkingCopyOrRepo);
 
                 var startCommitJob = new Builds.FindCommits.ResolveCommitFromSemanticVersion(StartSemanticVersion);
                 var startBuilds = await startCommitJob.ResolveCommits(gitSession, gitRepository);
                 if (startBuilds.Length > 1)
                 {
-                    Log.Console.Error("Ambiguous start build. Please supply a semantic tag.");
+                    Error.WriteLine("Ambiguous start build. Please supply a semantic tag.");
                     return 1;
                 }
                 if (startBuilds.Length == 0)
                 {
-                    Log.Console.Error("Could not find start build. Please check it's correct and your repo is up to date.");
+                    Error.WriteLine("Could not find start build. Please check it's correct and your repo is up to date.");
                     return 2;
                 }
                 var startBuild = startBuilds[0];
@@ -85,12 +103,12 @@ namespace Bluewire.Tools.Runner.FindTickets
                     var endBuilds = await endCommitJob.ResolveCommits(gitSession, gitRepository);
                     if (endBuilds.Length > 1)
                     {
-                        Log.Console.Error("Ambiguous end build. Please supply a semantic tag.");
+                        Error.WriteLine("Ambiguous end build. Please supply a semantic tag.");
                         return 3;
                     }
                     if (endBuilds.Length == 0)
                     {
-                        Log.Console.Error("Could not find end build. Please check it's correct and your repo is up to date.");
+                        Error.WriteLine("Could not find end build. Please check it's correct and your repo is up to date.");
                         return 4;
                     }
                     endBuild = endBuilds[0];
@@ -101,10 +119,10 @@ namespace Bluewire.Tools.Runner.FindTickets
                     endBuild = new Build() { Commit = endCommit, SemanticVersion = null };
                 }
 
-                Log.Console.Debug($"Finding tickets between semantic version {startBuild.SemanticVersion} and {endBuild.SemanticVersion?.ToString() ?? endBuild.Commit}");
+                if (Verbose) Error.WriteLine($"Finding tickets between semantic version {startBuild.SemanticVersion} and {endBuild.SemanticVersion?.ToString() ?? endBuild.Commit}");
                 var job = new Builds.FindTickets.ResolveTicketsBetweenRefs(startBuild.Commit, endBuild.Commit);
                 var tickets = await job.ResolveTickets(gitSession, gitRepository);
-                RenderTickets(tickets, writer);
+                RenderTickets(tickets, Out);
                 return 0;
             }
 
@@ -121,7 +139,7 @@ namespace Bluewire.Tools.Runner.FindTickets
                 if (!ArgumentList.Any()) return;
                 if (ArgumentList.Count > 2)
                 {
-                    Log.Console.Warn($"Excess arguments detected: {string.Join(" ", ArgumentList.Skip(1))}");
+                    Error.WriteLine($"Excess arguments detected: {string.Join(" ", ArgumentList.Skip(1))}");
                     // Continue parsing the first two arguments.
                 }
 

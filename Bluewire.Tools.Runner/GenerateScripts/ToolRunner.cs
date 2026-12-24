@@ -3,9 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
-using Bluewire.Common.Console.Logging;
-using log4net.Core;
+using McMaster.Extensions.CommandLineUtils;
 
 namespace Bluewire.Tools.Runner.GenerateScripts
 {
@@ -25,31 +23,51 @@ namespace Bluewire.Tools.Runner.GenerateScripts
             writer.WriteLine($"  {Name}: Generate invoker scripts for each known tool.");
         }
 
-        public int RunMain(string[] args, string parentArgs)
+        public async Task<int> RunMain(string[] args, string parentArgs)
         {
-            var tool = new Impl(toolNames);
-            var consoleSession = new ConsoleSession()
-            {
-                Options = {
-                    { "d=|directory=", "Produce scripts in the specified directory. Default: same directory as this runner.", o => tool.TargetDirectory = o },
-                    { "r=|runner=", "Specify the path to the runner, relative to the directory which will contain the scripts.", o => tool.RunnerPath = o }
-                }
-            };
-            consoleSession.Application += parentArgs;
-            var logger = consoleSession.Options.AddCollector(new SimpleConsoleLoggingPolicy { Verbosity = { Default = Level.Info } });
+            var app = new CommandLineApplication();
+            app.HelpOption(true);
+            app.Name += parentArgs;
 
-            return consoleSession.Run(args, async () => {
-                using (LoggingPolicy.Register(consoleSession, logger))
+            var directoryOption = app.Option<string>("-d|--directory <target>", "Produce scripts in the specified directory. Default: same directory as this runner.", CommandOptionType.SingleValue);
+            var runnerOption = app.Option<string>("-r|--runner <path>", "Specify the path to the runner, relative to the directory which will contain the scripts.", CommandOptionType.SingleValue);
+            var verboseOption = app.Option<bool>("-v|--verbose", "Log debug output to the console.", CommandOptionType.NoValue);
+
+            app.OnExecuteAsync(async token =>
+            {
+                var tool = new Impl(toolNames)
+                {
+                    TargetDirectory = directoryOption.ParsedValue,
+                    RunnerPath = runnerOption.ParsedValue,
+                    Verbose = verboseOption.ParsedValue,
+                    Out = app.Out,
+                    Error = app.Error,
+                };
+
+                try
                 {
                     return await tool.Run();
                 }
+                catch (ErrorWithReturnCodeException ex)
+                {
+                    app.Error.WriteLine(ex.Message);
+                    if (ex.ShowUsage) app.ShowHelp();
+                    return ex.ExitCode;
+                }
             });
+
+            return await app.ExecuteAsync(args);
         }
 
         class Impl
         {
             public string TargetDirectory { get; set; }
             public string RunnerPath { get; set; }
+
+            public bool Verbose { get; set; }
+
+            public TextWriter Out { get; set; }
+            public TextWriter Error { get; set; }
 
             private readonly string[] toolNames;
 
@@ -64,24 +82,24 @@ namespace Bluewire.Tools.Runner.GenerateScripts
             public Task<int> Run()
             {
                 var targetDirectory = Path.GetFullPath(TargetDirectory);
-                Log.Console.Debug($"Scripts will be produced in: {targetDirectory}");
+                if (Verbose) Error.WriteLine($"Scripts will be produced in: {targetDirectory}");
 
                 var runnerInvocation = GetRunnerInvocation(targetDirectory, RunnerPath);
                 var shellRunnerInvocation = ToLinuxPath(runnerInvocation);
-                Log.Console.Debug($"Using Linux runner invocation: {shellRunnerInvocation}");
+                if (Verbose) Error.WriteLine($"Using Linux runner invocation: {shellRunnerInvocation}");
 
                 if (!Directory.Exists(targetDirectory))
                 {
-                    Log.Console.Debug("Target directory does not exist. It will be created.");
+                    if (Verbose) Error.WriteLine("Target directory does not exist. It will be created.");
                     Directory.CreateDirectory(targetDirectory);
                 }
 
                 foreach (var toolName in toolNames)
                 {
                     var nameRoot = Path.Combine(targetDirectory, toolName);
-                    Log.Console.Debug($"Writing {nameRoot}...");
+                    if (Verbose) Error.WriteLine($"Writing {nameRoot}...");
                     File.WriteAllText(nameRoot, GetShellScriptContent(shellRunnerInvocation, toolName));
-                    Log.Console.Debug($"Writing {nameRoot}.cmd...");
+                    if (Verbose) Error.WriteLine($"Writing {nameRoot}.cmd...");
                     File.WriteAllText($"{nameRoot}.cmd", GetCommandFileContent(runnerInvocation, toolName));
                 }
                 return Task.FromResult(0);
@@ -116,13 +134,13 @@ namespace Bluewire.Tools.Runner.GenerateScripts
                 return $"{directory}/{fileName}";
             }
 
-            private static string GetRunnerInvocation(string targetDirectory, string runnerPath)
+            private string GetRunnerInvocation(string targetDirectory, string runnerPath)
             {
                 var defaultRunnerExecutable = $"{Assembly.GetExecutingAssembly().GetName().Name}.exe";
                 if (String.IsNullOrWhiteSpace(runnerPath))
                 {
                     // Default to just using the name of the runner's executable, trusting that it is in the user's PATH.
-                    Log.Console.Debug($"Using default runner invocation: {defaultRunnerExecutable}");
+                    if (Verbose) Error.WriteLine($"Using default runner invocation: {defaultRunnerExecutable}");
                     return defaultRunnerExecutable;
                 }
                 var absoluteRunnerPath = Path.Combine(targetDirectory, runnerPath);
@@ -133,19 +151,19 @@ namespace Bluewire.Tools.Runner.GenerateScripts
                     var possibleAbsoluteRunnerPath = Path.Combine(runnerPath, defaultRunnerExecutable);
                     if (File.Exists(possibleAbsoluteRunnerPath))
                     {
-                        Log.Console.Debug($"Using runner invocation: {possibleRunnerPath}");
-                        Log.Console.Debug($"(Found at: {possibleAbsoluteRunnerPath})");
+                        if (Verbose) Error.WriteLine($"Using runner invocation: {possibleRunnerPath}");
+                        if (Verbose) Error.WriteLine($"(Found at: {possibleAbsoluteRunnerPath})");
                         return possibleRunnerPath;
                     }
                 }
                 if (File.Exists(absoluteRunnerPath))
                 {
-                    Log.Console.Debug($"Using runner invocation: {runnerPath}");
-                    Log.Console.Debug($"(Found at: {absoluteRunnerPath})");
+                    if (Verbose) Error.WriteLine($"Using runner invocation: {runnerPath}");
+                    if (Verbose) Error.WriteLine($"(Found at: {absoluteRunnerPath})");
                     return runnerPath;
                 }
-                Log.Console.Debug($"Using runner invocation (unverified): {runnerPath}");
-                Log.Console.Debug("(Unverified)");
+                if (Verbose) Error.WriteLine($"Using runner invocation (unverified): {runnerPath}");
+                if (Verbose) Error.WriteLine("(Unverified)");
                 return runnerPath;
             }
         }

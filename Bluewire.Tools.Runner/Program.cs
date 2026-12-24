@@ -2,12 +2,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Bluewire.Tools.Runner
 {
     class Program
     {
-        public static int Main(string[] args)
+        public static async Task<int> Main(string[] args)
         {
             var executableName = Environment.GetCommandLineArgs().FirstOrDefault();
 
@@ -15,14 +16,14 @@ namespace Bluewire.Tools.Runner
             {
                 var fileNamePart = Path.GetFileNameWithoutExtension(executableName);
                 var toolFromExeName = GetToolByName(fileNamePart);
-                if (toolFromExeName != null) return toolFromExeName.RunMain(args, "");
+                if (toolFromExeName != null) return await toolFromExeName.RunMain(args, "");
             }
 
             var arguments = GetToolNameFromArguments(args);
             if (arguments != null)
             {
                 var toolFromArgument = GetToolByName(arguments.ToolName);
-                if (toolFromArgument != null) return toolFromArgument.RunMain(arguments.ChildArguments, $" --tool {arguments.ToolName}");
+                if (toolFromArgument != null) return await toolFromArgument.RunMain(arguments.ChildArguments, $" --tool {arguments.ToolName}");
 
                 Console.Error.WriteLine($"Not a recognised tool name: {arguments.ToolName}");
                 return 252;

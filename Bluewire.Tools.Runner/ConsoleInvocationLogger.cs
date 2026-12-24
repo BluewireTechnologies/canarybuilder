@@ -1,5 +1,5 @@
 ﻿using System;
-using Bluewire.Common.Console.Logging;
+using System.IO;
 using Bluewire.Common.GitWrapper;
 using CliWrap;
 
@@ -7,12 +7,19 @@ namespace Bluewire.Tools.Runner
 {
     class ConsoleInvocationLogger : IConsoleInvocationLogger, IConsoleInvocationLogScope
     {
-        private static void WriteLine(string line)
+        private readonly TextWriter stderr;
+
+        public ConsoleInvocationLogger(TextWriter stderr)
         {
-            Log.Console.Debug(line);
+            this.stderr = stderr;
         }
 
-        private static void WriteElapsedTime(TimeSpan elapsed)
+        private void WriteLine(string line)
+        {
+            stderr.WriteLine(line);
+        }
+
+        private void WriteElapsedTime(TimeSpan elapsed)
         {
             WriteLine($"  [TIME]  {elapsed}");
         }

@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
 using Bluewire.Common.GitWrapper;
 using Bluewire.Common.GitWrapper.Model;
 using RefCleaner.Collectors;
@@ -31,7 +30,7 @@ namespace RefCleaner
             }
             catch (Exception ex)
             {
-                throw new InvalidArgumentsException(ex);
+                throw new InvalidArgumentsException(ex.ToString());
             }
         }
 

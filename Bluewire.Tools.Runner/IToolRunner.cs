@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading.Tasks;
 
 namespace Bluewire.Tools.Runner
 {
@@ -6,6 +7,6 @@ namespace Bluewire.Tools.Runner
     {
         string Name { get; }
         void Describe(TextWriter writer);
-        int RunMain(string[] args, string parentArgs);
+        Task<int> RunMain(string[] args, string parentArgs);
     }
 }

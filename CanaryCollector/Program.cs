@@ -1,54 +1,71 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Bluewire.Common.Console;
-using Bluewire.Common.Console.Logging;
 using Bluewire.Common.GitWrapper;
 using CanaryCollector.Collectors;
 using CanaryCollector.Model;
 using CanaryCollector.Remote;
 using CanaryCollector.Remote.Jira;
 using CliWrap;
-using log4net.Core;
+using McMaster.Extensions.CommandLineUtils;
 
 namespace CanaryCollector
 {
     class Program
     {
-        static int Main(string[] args)
+        static async Task<int> Main(string[] args)
         {
-            var program = new Program();
-            var session = new ConsoleSession
-            {
-                Options = {
-                    { "pending", "Include tickets pending review.", o => program.IncludePending = true },
-                    { "tag=", "Include tickets with the specified tag.", o => program.IncludeTags.Add(o) },
-                    { "url=", "Include branches listed by the specified resource. Currently only Google Docs spreadsheets are supported.", (Uri o) => program.IncludeUris.Add(o) },
-                    { "jira=", "Use the specified Jira URL as the source of tickets.", (Uri o) => program.JiraUri = o },
-                    { "repo=|repository=", "Use the specified repository as the source of branches.", o => program.RepositoryPath = o }
-                }
-            };
-            var logger = session.Options.AddCollector(new SimpleConsoleLoggingPolicy { Verbosity = { Default = Level.Info } });
+            var app = new CommandLineApplication();
+            app.HelpOption(true);
 
-            return session.Run(args, async () => {
-                using (LoggingPolicy.Register(session, logger))
+            var pendingOption = app.Option<bool>("--pending", "Include tickets pending review.", CommandOptionType.NoValue);
+            var tagOption = app.Option<string>("--tag <tag>", "Include tickets with the specified tag.", CommandOptionType.MultipleValue);
+            var urlOption = app.Option<Uri>("--url <url>", "Include branches listed by the specified resource. Currently only Google Docs spreadsheets are supported.", CommandOptionType.MultipleValue);
+            var jiraOption = app.Option<Uri>("--jira <url>", "Use the specified Jira URL as the source of tickets.", CommandOptionType.SingleValue);
+            var repositoryOption = app.Option<string>("--repository <path>", "Use the specified repository as the source of branches.", CommandOptionType.SingleValue);
+            var repoOption = app.Option<string>("--repo <path>", "Alias for --repository.", CommandOptionType.SingleValue);
+            var verboseOption = app.Option<bool>("-v|--verbose", "Log debug output to the console.", CommandOptionType.NoValue);
+
+            app.OnExecuteAsync(async token =>
+            {
+                var program = new Program
                 {
-                    return await program.Run();
+                    IncludePending = pendingOption.ParsedValue,
+                    JiraUri = jiraOption.ParsedValue,
+                    RepositoryPath = repositoryOption.ParsedValue ?? repoOption.ParsedValue,
+                    Verbose = verboseOption.ParsedValue,
+                };
+                program.IncludeTags.UnionWith(tagOption.ParsedValues);
+                program.IncludeUris.UnionWith(urlOption.ParsedValues);
+
+                try
+                {
+                    return await program.Run(app.Out, app.Error);
+                }
+                catch (InvalidArgumentsException ex)
+                {
+                    app.Error.WriteLine(ex.Message);
+                    return 1;
                 }
             });
+
+            return await app.ExecuteAsync(args);
         }
 
-        public ICollection<string> IncludeTags { get; } = new HashSet<string>();
-        public ICollection<Uri> IncludeUris { get; } = new HashSet<Uri>();
+        public ISet<string> IncludeTags { get; } = new HashSet<string>();
+        public ISet<Uri> IncludeUris { get; } = new HashSet<Uri>();
         public bool IncludePending { get; set; }
 
         public Uri JiraUri { get; set; }
         public string RepositoryPath { get; set; }
 
-        private async Task<int> Run()
+        public bool Verbose { get; set; }
+
+        private async Task<int> Run(TextWriter stdout, TextWriter stderr)
         {
-            var factory = new BranchCollectorFactory(GetTicketProviderFactory(), RepositoryPath, Log.Console.IsDebugEnabled ? new ConsoleInvocationLogger() : null);
+            var factory = new BranchCollectorFactory(GetTicketProviderFactory(), RepositoryPath, Verbose ? new ConsoleInvocationLogger(stderr) : null);
 
             var collectors = new List<IBranchCollector>();
             collectors.AddRange(factory.CreateUriCollectors(IncludeUris));
@@ -64,7 +81,7 @@ namespace CanaryCollector
 
             foreach (var branch in DeduplicateBranchesByName(branches))
             {
-                Console.Out.WriteLine(branch.Name);
+                stdout.WriteLine(branch.Name);
             }
 
             return 0;
@@ -90,9 +107,16 @@ namespace CanaryCollector
 
         class ConsoleInvocationLogger : IConsoleInvocationLogger, IConsoleInvocationLogScope
         {
+            private readonly TextWriter stderr;
+
+            public ConsoleInvocationLogger(TextWriter stderr)
+            {
+                this.stderr = stderr;
+            }
+
             private void WriteLine(string line)
             {
-                Log.Console.Debug(line);
+                stderr.WriteLine(line);
             }
 
             public IConsoleInvocationLogScope Create() => this;
