@@ -9,6 +9,9 @@
     <None Remove="*.ncrunchproject" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Bluewire.Common.GitWrapper\Bluewire.Common.GitWrapper.csproj" />
     <ProjectReference Include="..\Bluewire.Conventions\Bluewire.Conventions.csproj" />
     <ProjectReference Include="..\Bluewire.Tools.GitRepository\Bluewire.Tools.GitRepository.csproj" />
