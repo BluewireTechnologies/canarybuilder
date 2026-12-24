@@ -56,6 +56,7 @@ namespace Bluewire.RepositoryLinter
                 failures.AddRange(new OctopusVariablesMatchDocumentationRule(subject, workingCopy, session).GetFailures(branchCase.Branch, branchCase.Projects));
                 failures.AddRange(new Log4NetLoggersUseAppenderRefRule(subject, workingCopy, session).GetFailures(branchCase.Branch, branchCase.Projects));
                 failures.AddRange(new TestProjectsHaveNecessaryDependenciesRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
+                failures.AddRange(new DeprecatedPackagesAreNotUsedRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
 
                 if (!failures.Any()) continue;
 
@@ -237,6 +238,23 @@ namespace Bluewire.RepositoryLinter
             await foreach (var branchCase in explorer.GetProjectFiles(session, x => x.CheckTestProjectDependencies))
             {
                 var failures = new TestProjectsHaveNecessaryDependenciesRule(subject).GetFailures(branchCase.Branch, branchCase.Projects).ToArray();
+                ReportForSingleRule(branchCase.Branch, failures);
+                failureCount += failures.Length;
+            }
+            Assert.That(failureCount, Is.Zero);
+        }
+
+        [Explicit]
+        [TestCaseSource(typeof(Constants), nameof(Constants.Repositories))]
+        public async Task DeprecatedPackagesAreNotUsed(SubjectRepository subject)
+        {
+            var workingCopy = GetWorkingCopy(subject);
+            var explorer = new RepositoryExplorer(workingCopy, subject);
+
+            var failureCount = 0;
+            await foreach (var branchCase in explorer.GetProjectFiles(session, x => x.CheckDeprecatedPackages))
+            {
+                var failures = new DeprecatedPackagesAreNotUsedRule(subject).GetFailures(branchCase.Branch, branchCase.Projects).ToArray();
                 ReportForSingleRule(branchCase.Branch, failures);
                 failureCount += failures.Length;
             }

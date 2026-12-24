@@ -155,6 +155,11 @@ public class Constants
         ["Microsoft.CodeAnalysis.CSharp.Workspaces.MSBuild"] = new Version(4, 7, 0),
     }.ToImmutableDictionary(StringComparer.OrdinalIgnoreCase);
 
+    public static readonly ImmutableHashSet<string> DeprecatedPackages = new []
+    {
+        "Bluewire.Common.Console",
+    }.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
+
     public static ImmutableDictionary<string, string> GetWellKnownDeploymentScriptVariables(ProjectFile project)
     {
         var builder = ImmutableDictionary.CreateBuilder<string, string>();
