@@ -14,7 +14,7 @@ namespace Bluewire.Stash.IntegrationTests.TestInfrastructure
         public static byte[] ToArray(this Stream stream)
         {
             var array = new byte[stream.Length];
-            stream.Read(array, 0, array.Length);
+            stream.ReadExactly(array, 0, array.Length);
             return array;
         }
     }

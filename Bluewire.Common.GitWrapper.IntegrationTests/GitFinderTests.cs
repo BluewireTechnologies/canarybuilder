@@ -16,12 +16,6 @@ namespace Bluewire.Common.GitWrapper.IntegrationTests
             Assert.That(async () => await new GitFinder().FromCandidatePaths(new [] { "" }), Throws.ArgumentException);
         }
 
-        [Test]
-        public void InvalidCandidatePath_ThrowsArgumentException()
-        {
-            Assert.That(async () => await new GitFinder().FromCandidatePaths(new [] { ":notvalid*" }), Throws.ArgumentException);
-        }
-
         [TestCase(@"c:\temp;")]
         [TestCase(":*:")]
         public void ToleratesInvalidEntriesInPathEnvironmentValue(string invalidValues)

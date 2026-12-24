@@ -23,7 +23,7 @@ namespace Bluewire.Stash.Tool
             };
 
             // Building the AAD authority, https://login.microsoftonline.com/<tenant>
-            var authority = new Uri(new Uri(appConfiguration.Instance), appConfiguration.TenantId);
+            var authority = new Uri(new Uri(appConfiguration.Instance!), appConfiguration.TenantId);
 
             // Building a public client application
             var app = PublicClientApplicationBuilder.Create(appConfiguration.ClientId)
@@ -77,7 +77,6 @@ namespace Bluewire.Stash.Tool
 
         public async Task<AuthenticationResult> Authenticate(CancellationToken token)
         {
-            AuthenticationResult result;
             try
             {
                 // Try to acquire an access token from the cache. If an interaction is required,
@@ -109,7 +108,7 @@ namespace Bluewire.Stash.Tool
                 Path.Combine(MsalCacheHelper.UserRootDirectory, "msal.epro.com.cache");
 
             public static readonly string CacheFileName = Path.GetFileName(cacheFilePath);
-            public static readonly string CacheDir = Path.GetDirectoryName(cacheFilePath);
+            public static readonly string CacheDir = Path.GetDirectoryName(cacheFilePath)!;
 
 
             public static readonly string KeyChainServiceName = "Bluewire.Stash.Tool";

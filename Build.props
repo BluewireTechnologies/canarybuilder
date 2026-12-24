@@ -18,13 +18,13 @@
         <!-- Full list of NUnit test projects -->
         <NUnitProjects Include="**\*Tests.csproj" />
 
-        <OutputBinaryProjects Include="CanaryBuilder\CanaryBuilder.csproj" />
-        <OutputBinaryProjects Include="CanaryCollector\CanaryCollector.csproj" />
+        <PublishProjects Include="CanaryBuilder\CanaryBuilder.csproj" />
+        <PublishProjects Include="CanaryCollector\CanaryCollector.csproj" />
         <OutputBinaries Include="Driver\Generate-NightlyCanaryBranch.ps1" />
         <OutputBinaries Include="Driver\vswhere.exe" />
-        <OutputBinaryProjects Include="Bluewire.Tools.Runner\Bluewire.Tools.Runner.csproj" />
-        <OutputBinaryProjects Include="RefCleaner\RefCleaner.csproj" />
-        <OutputBinaryProjects Include="Bluewire.Stash.Tool\Bluewire.Stash.Tool.csproj" />
+        <PublishProjects Include="Bluewire.Tools.Runner\Bluewire.Tools.Runner.csproj" />
+        <PublishProjects Include="RefCleaner\RefCleaner.csproj" />
+        <PublishProjects Include="Bluewire.Stash.Tool\Bluewire.Stash.Tool.csproj" />
         <PublishProjects Include="JiraTime\JiraTime.csproj" />
     </ItemGroup>
     <PropertyGroup>

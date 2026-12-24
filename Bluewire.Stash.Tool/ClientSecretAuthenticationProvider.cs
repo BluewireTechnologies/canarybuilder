@@ -18,7 +18,7 @@ namespace Bluewire.Stash.Tool
             };
 
             // Building the AAD authority, https://login.microsoftonline.com/<tenant>
-            var authority = new Uri(new Uri(appConfiguration.Instance), appConfiguration.TenantId);
+            var authority = new Uri(new Uri(appConfiguration.Instance!), appConfiguration.TenantId);
 
             var app = ConfidentialClientApplicationBuilder.Create(appConfiguration.ClientId)
                 .WithClientSecret(appConfiguration.ClientSecret)
