@@ -177,7 +177,9 @@ namespace Bluewire.RepositoryLinter
                 return new ProjectFile
                 {
                     Path = path,
+                    Sdk = xml.Element("Project")?.Attribute("Sdk")?.Value,
                     TargetFrameworks = targetFrameworks.ToImmutableArray(),
+                    UsesTargetFrameworksProperty = propertyGroups.Elements("TargetFrameworks").Any() && !propertyGroups.Elements("TargetFramework").Any(),
                     Packages = ReadPackageReferences(packageReferences).ToImmutableArray(),
                     Properties = propertyGroups.Elements().Select(ReadProjectProperty).ToImmutableArray(),
                     LocalPropertyNames = xml.Element("Project")?.Attribute("TreatAsLocalProperty")?.Value?.Split(";")?.ToImmutableArray() ?? ImmutableArray<string>.Empty,
@@ -245,8 +247,10 @@ namespace Bluewire.RepositoryLinter
     public class ProjectFile
     {
         public string Path { get; init; } = null!;
+        public string? Sdk { get; init; }
         public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
         public ImmutableArray<string> TargetFrameworks { get; init; } = ImmutableArray<string>.Empty;
+        public bool UsesTargetFrameworksProperty { get; set; }
         public ImmutableArray<PackageReference> Packages { get; init; } = ImmutableArray<PackageReference>.Empty;
         public ImmutableArray<ProjectProperty> Properties { get; init; } = ImmutableArray<ProjectProperty>.Empty;
         public ImmutableArray<string> LocalPropertyNames { get; init; } = ImmutableArray<string>.Empty;
