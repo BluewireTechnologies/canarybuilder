@@ -86,6 +86,8 @@ namespace Bluewire.RepositoryLinter
                     configurationFiles.Where(y => IsInProject(x, y)),
                     deploymentScripts.Where(y => IsInProject(x, y))))
                 .ToArray());
+
+            ResolveProjectsReferencePaths(projectDetails);
             return projectDetails.ToImmutableArray();
 
             bool IsProjectFile(string path) => StringComparer.OrdinalIgnoreCase.Equals(Path.GetExtension(path), ".csproj");
@@ -109,6 +111,25 @@ namespace Bluewire.RepositoryLinter
                 var projectDirectory = Path.GetDirectoryName(project.Path) + '/';
                 return item.Path.StartsWith(projectDirectory, StringComparison.OrdinalIgnoreCase);
             }
+        }
+
+        private static void ResolveProjectsReferencePaths(ProjectFile[] projects)
+        {
+            // Stub 'root' path, for purposes of resolving relative paths.
+            const string stubPath = @"z:\";
+            var projectsByPath = projects.ToDictionary(p => Path.GetFullPath(Path.Combine(stubPath, p.Path)), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var project in projects)
+            {
+                var currentProjectPath = Path.Combine(stubPath, project.Path);
+                project.Dependencies = project.Dependencies.Select(x => ResolveProjectReferencePath(projectsByPath, currentProjectPath, x)).ToImmutableArray();
+            }
+        }
+
+        private static ProjectReference ResolveProjectReferencePath(IDictionary<string, ProjectFile> projectsByPath, string currentProjectPath, ProjectReference reference)
+        {
+            var dependencyPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(currentProjectPath)!, reference.RelativePath));
+            return new ProjectReference(reference.RelativePath, projectsByPath.TryGetValue(dependencyPath, out var value) ? value : null);
         }
 
         private async Task<ProjectFile> ReadProjectFile(GitSession session, PathItem projectFile, IEnumerable<PathItem> readmeFiles, IEnumerable<PathItem> configurationFiles, IEnumerable<PathItem> deploymentScripts)
@@ -185,7 +206,7 @@ namespace Bluewire.RepositoryLinter
             }
         }
 
-        private IEnumerable<string> ReadProjectReferences(IEnumerable<XElement> projectReferences)
+        private IEnumerable<ProjectReference> ReadProjectReferences(IEnumerable<XElement> projectReferences)
         {
             foreach (var element in projectReferences)
             {
@@ -194,7 +215,7 @@ namespace Bluewire.RepositoryLinter
                 {
                     throw new ArgumentException("ProjectReference element has no Include attribute.");
                 }
-                yield return name;
+                yield return new ProjectReference(name, null);
             }
         }
 
@@ -216,7 +237,7 @@ namespace Bluewire.RepositoryLinter
         public ImmutableArray<string> ConfigurationPaths { get; init; } = ImmutableArray<string>.Empty;
         public ImmutableArray<string> DeploymentScriptPaths { get; init; } = ImmutableArray<string>.Empty;
         public Exception? Exception { get; init; }
-        public ImmutableArray<string> Dependencies { get; init; } = ImmutableArray<string>.Empty;
+        public ImmutableArray<ProjectReference> Dependencies { get; set; } = ImmutableArray<ProjectReference>.Empty;
     }
 
     public struct PackageReference
@@ -229,6 +250,18 @@ namespace Bluewire.RepositoryLinter
 
         public string Name { get; }
         public string Version { get; }
+    }
+
+    public struct ProjectReference
+    {
+        public ProjectReference(string relativePath, ProjectFile? project)
+        {
+            RelativePath = relativePath;
+            Project = project;
+        }
+
+        public string RelativePath { get; }
+        public ProjectFile? Project { get; }
     }
 
     public class ProjectProperty

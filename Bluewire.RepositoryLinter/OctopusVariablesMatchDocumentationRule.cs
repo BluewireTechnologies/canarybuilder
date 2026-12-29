@@ -36,10 +36,6 @@ public partial class OctopusVariablesMatchDocumentationRule
     {
         if (!subject.GetBranchRules(branch).CheckOctopusVariablesMatchDocumentation) yield break;
 
-        // Stub 'root' path, for purposes of resolving relative paths.
-        const string stubPath = @"z:\";
-        var projectsByPath = projects.ToLookup(p => Path.GetFullPath(Path.Combine(stubPath, p.Path)), StringComparer.OrdinalIgnoreCase);
-
         foreach (var project in projects)
         {
             if (project.ReadMePath == null) continue;
@@ -62,14 +58,9 @@ public partial class OctopusVariablesMatchDocumentationRule
                 validator.VisitDeploymentScripts(current, tokenEvaluator);
 
                 // Include configuration files etc from dependencies.
-                var currentPath = Path.Combine(stubPath, current.Path);
                 foreach (var dependency in current.Dependencies)
                 {
-                    var dependencyPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(currentPath)!, dependency));
-                    foreach (var match in projectsByPath[dependencyPath])
-                    {
-                        queue.Enqueue(match);
-                    }
+                    if (dependency.Project != null) queue.Enqueue(dependency.Project);
                 }
             }
 
