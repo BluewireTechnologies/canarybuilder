@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Bluewire.Common.GitWrapper.Model;
 using Bluewire.Common.GitWrapper.Parsing;
@@ -405,11 +406,18 @@ namespace Bluewire.Common.GitWrapper
 
         public async Task Commit(GitWorkingCopy workingCopy, string message, CommitOptions options = 0)
         {
+            var paragraphs = Regex.Split(message, @"\r?\n\r?\n");
+            // Try to avoid tripping over limitations of Windows shells:
+            if (paragraphs.Any(x => x.Contains("\n"))) throw new ArgumentException("Message cannot contain individual line breaks, only paragraph breaks consisting of a pair of line breaks.");
+
             var command = CommandHelper.CreateCommand("commit").
                 AddArguments(args =>
                 {
                     if (options.HasFlag(CommitOptions.AllowEmptyCommit)) args.Add("--allow-empty");
-                    args.Add("--message", message);
+                    foreach (var paragraph in paragraphs)
+                    {
+                        args.Add("--message", paragraph);
+                    }
                 });
             await CommandHelper.RunSimpleCommand(workingCopy, command);
         }
