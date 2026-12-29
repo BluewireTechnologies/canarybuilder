@@ -27,6 +27,7 @@ namespace Bluewire.RepositoryLinter
                 CheckLog4NetLoggersUseAppenderRef = true,
                 CheckTestProjectDependencies = true,
                 CheckDeprecatedPackages = true,
+                CheckBuildScripts = true,
             };
         public static BranchRules None => default;
 
@@ -40,7 +41,8 @@ namespace Bluewire.RepositoryLinter
             CheckOctopusVariablesMatchDocumentation ||
             CheckLog4NetLoggersUseAppenderRef ||
             CheckTestProjectDependencies ||
-            CheckDeprecatedPackages;
+            CheckDeprecatedPackages ||
+            CheckBuildScripts;
 
         public bool ReportLoadFailures { get; init; }
         public bool CheckTargetFrameworks { get; init; }
@@ -52,6 +54,7 @@ namespace Bluewire.RepositoryLinter
         public bool CheckLog4NetLoggersUseAppenderRef { get; init; }
         public bool CheckTestProjectDependencies { get; init; }
         public bool CheckDeprecatedPackages { get; init; }
+        public bool CheckBuildScripts { get; init; }
     }
 
     public class RepositoryExplorer

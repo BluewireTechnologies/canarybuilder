@@ -15,6 +15,21 @@ namespace Bluewire.RepositoryLinter
     public class LintTests
     {
         private GitSession session = null!;
+        private BuildScriptsState? buildScriptsState = null;
+
+        [SetUp]
+        public async Task OneTimeSetUp()
+        {
+            buildScriptsState = null;
+        }
+
+        private async Task<BuildScriptsState> GetBuildScriptsState()
+        {
+            if (buildScriptsState != null) return buildScriptsState;
+            var reader = new BuildScriptsReader(GetWorkingCopy(new SubjectRepository("build-tools")));
+            buildScriptsState = await reader.Read(await Default.GitSession());
+            return buildScriptsState;
+        }
 
         [SetUp]
         public async Task SetUp()
@@ -39,6 +54,7 @@ namespace Bluewire.RepositoryLinter
         [TestCaseSource(typeof(Constants), nameof(Constants.Repositories))]
         public async Task AllRules(SubjectRepository subject)
         {
+            var buildScripts = await GetBuildScriptsState();
             var workingCopy = GetWorkingCopy(subject);
             var explorer = new RepositoryExplorer(workingCopy, subject);
 
@@ -48,6 +64,7 @@ namespace Bluewire.RepositoryLinter
                 var failures = new List<Failure>();
                 failures.AddRange(new ProjectCouldBeExploredRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
                 failures.AddRange(new ProjectDependenciesCouldBeResolvedRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
+                failures.AddRange(new BuildScriptsAreUpToDateRule(subject, workingCopy, session, buildScripts).GetFailures(branchCase.Branch, branchCase.Projects));
                 failures.AddRange(new NoPreReleasePackagesRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
                 failures.AddRange(new TargetFrameworkVersionsAreBlessedRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
                 failures.AddRange(new PackagesAreUpToDateRule(subject).GetFailures(branchCase.Branch, branchCase.Projects));
@@ -61,9 +78,13 @@ namespace Bluewire.RepositoryLinter
                 if (!failures.Any()) continue;
 
                 TestContext.WriteLine($"Branch {branchCase.Branch}: {failures.Count} failure(s)");
-                foreach (var byProject in failures.GroupBy(x => x.ProjectFile))
+                foreach (var failure in failures.Where(x => x.ProjectFile == null))
                 {
-                    TestContext.WriteLine($" * Project {byProject.Key.Path}: {byProject.Count()} failure(s)");
+                    TestContext.WriteLine($"   * {failure.Message}");
+                }
+                foreach (var byProject in failures.Where(x => x.ProjectFile != null).GroupBy(x => x.ProjectFile))
+                {
+                    TestContext.WriteLine($" * Project {byProject.Key!.Path}: {byProject.Count()} failure(s)");
                     foreach (var failure in byProject)
                     {
                         TestContext.WriteLine($"   * {failure.Message}");
@@ -102,6 +123,24 @@ namespace Bluewire.RepositoryLinter
             await foreach (var branchCase in explorer.GetProjectFiles(session, x => x.ReportLoadFailures))
             {
                 var failures = new ProjectDependenciesCouldBeResolvedRule(subject).GetFailures(branchCase.Branch, branchCase.Projects).ToArray();
+                ReportForSingleRule(branchCase.Branch, failures);
+                failureCount += failures.Length;
+            }
+            Assert.That(failureCount, Is.Zero);
+        }
+
+        [Explicit]
+        [TestCaseSource(typeof(Constants), nameof(Constants.Repositories))]
+        public async Task BuildScriptsAreUpToDate(SubjectRepository subject)
+        {
+            var buildScripts = await GetBuildScriptsState();
+            var workingCopy = GetWorkingCopy(subject);
+            var explorer = new RepositoryExplorer(workingCopy, subject);
+
+            var failureCount = 0;
+            await foreach (var branchCase in explorer.GetProjectFiles(session, x => x.CheckBuildScripts))
+            {
+                var failures = new BuildScriptsAreUpToDateRule(subject, workingCopy, session, buildScripts).GetFailures(branchCase.Branch, branchCase.Projects).ToArray();
                 ReportForSingleRule(branchCase.Branch, failures);
                 failureCount += failures.Length;
             }
@@ -266,7 +305,14 @@ namespace Bluewire.RepositoryLinter
             TestContext.WriteLine($"Branch {branch}: {failures.Count} failure(s)");
             foreach (var failure in failures)
             {
-                TestContext.WriteLine($" * Project {failure.ProjectFile.Path}: {failure.Message}");
+                if (failure.ProjectFile != null)
+                {
+                    TestContext.WriteLine($" * Project {failure.ProjectFile.Path}: {failure.Message}");
+                }
+                else
+                {
+                    TestContext.WriteLine($" * {failure.Message}");
+                }
             }
         }
     }
