@@ -264,6 +264,7 @@ namespace Bluewire.Common.GitWrapper
             var command = CommandHelper.CreateCommand("branch", "--list")
                 .AddArguments(args =>
                 {
+                    if (options.All) args.Add("--all");
                     if (options.Remote) args.Add("--remotes");
                     if (options.UnmergedWith != null) args.Add("--no-merged", options.UnmergedWith);
                     if (options.MergedWith != null) args.Add("--merged", options.MergedWith);
