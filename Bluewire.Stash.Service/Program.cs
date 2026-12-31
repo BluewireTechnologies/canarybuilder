@@ -13,7 +13,7 @@ namespace Bluewire.Stash.Service
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
             Host.CreateDefaultBuilder(args)
-                .ConfigureAppConfiguration(c => 
+                .ConfigureAppConfiguration(c =>
                 {
                     c.AddEnvironmentVariables();
                 })

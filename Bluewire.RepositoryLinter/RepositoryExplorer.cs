@@ -79,7 +79,7 @@ namespace Bluewire.RepositoryLinter
                         configurationFiles.Where(y => IsInProject(x, y)),
                         deploymentScripts.Where(y => IsInProject(x, y))))
                     .ToArray());
-                yield return new (branch, projectDetails.ToImmutableArray());
+                yield return (branch, projectDetails.ToImmutableArray());
             }
 
             bool IsProjectFile(string path) => StringComparer.OrdinalIgnoreCase.Equals(Path.GetExtension(path), ".csproj");
@@ -107,7 +107,7 @@ namespace Bluewire.RepositoryLinter
 
         private async Task<ProjectFile> ReadProjectFile(GitSession session, PathItem projectFile, IEnumerable<PathItem> readmeFiles, IEnumerable<PathItem> configurationFiles, IEnumerable<PathItem> deploymentScripts)
         {
-            using(var ms = new MemoryStream())
+            using (var ms = new MemoryStream())
             {
                 await session.ReadBlob(workingCopyOrRepo, projectFile.ObjectName, ms);
                 ms.Position = 0;

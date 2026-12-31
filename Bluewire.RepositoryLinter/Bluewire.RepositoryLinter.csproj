@@ -1,10 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Bluewire.Build.DeploymentReadmeParser" Version="3.0.0" />
     <PackageReference Include="Bluewire.Common.Console.NUnit3" Version="10.0.1" />
@@ -18,10 +16,9 @@
     <PackageReference Include="TeamCity.VSTest.TestAdapter" Version="1.0.41" />
     <PackageReference Include="Octostache" Version="3.9.4" />
   </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\Bluewire.Common.GitWrapper\Bluewire.Common.GitWrapper.csproj" />
     <ProjectReference Include="..\Bluewire.Conventions\Bluewire.Conventions.csproj" />
   </ItemGroup>
-
+  <Import Project="..\StyleCopAnalyzers.props" />
 </Project>
